@@ -261,7 +261,7 @@ a{color:var(--co2)}
   <div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end">
    <div>
     <h2 id="h-sc">Scenarios</h2>
-    <p class="sub">Each cycle is travel to the pit, load, travel back, dump and wait. Loads per shift are rounded to whole loads; paid hours add pre-trip and end-of-day time.</p>
+    <p class="sub">Each cycle is travel to the pit, load, travel back, dump and wait. Loads per shift are rounded to whole loads; paid hours add pre-trip and end-of-day time. Compare sources in Build an option fills these with the 3 lowest-cost pits for each material.</p>
    </div>
    <button id="b-add" type="button">Add option</button>
   </div>
@@ -409,6 +409,14 @@ function renderCards(){
    <div><small data-o="matLbl">Material total</small><span class="num" data-o="matTot"></span></div>
    <div><small>Material + trucking</small><span class="num" data-o="grand"></span></div>
   </div>
+  <fieldset><legend>Truck and material</legend>
+   ${F(s,'qty','Quantity','cy')}
+   ${sel(s,'truck','Truck',S.trucks.map(t=>`<option value="${esc(t.id)}"${t.id===s.truck?' selected':''}>${esc(t.name)}</option>`).join(''))}
+   ${sel(s,'pct','Load to capacity',PCTS.map(p=>`<option value="${p}"${Math.abs(p-s.pct)<1e-9?' selected':''}>${Math.round(p*100)}%</option>`).join(''))}
+   ${sel(s,'mat','Material',S.mats.map(m=>`<option value="${esc(m.id)}"${m.id===s.mat?' selected':''}>${esc(m.name)}</option>`).join(''))}
+   ${sel(s,'src','Pit or source','<option value="">Other / not listed</option>'+S.sources.map(p=>`<option value="${esc(p.id)}"${p.id===s.src?' selected':''}>${esc(p.name)}</option>`).join(''))}
+   ${srcPrice(s)!=null?`<label class="f" for="${s.id}-pl"><span>${mat(s.mat)?.kind==='dump'?'Dump fee':'Material price, pre-tax'} (price list)</span><input id="${s.id}-pl" type="number" disabled value="${srcPrice(s)}"><span>$/ton</span></label>`:F(s,'matCost',mat(s.mat)?.kind==='dump'?'Dump fee':'Material cost, pre-tax','$/ton')}
+  </fieldset>
   <fieldset><legend>Cycle (minutes)</legend>
    ${F(s,'travel','Travel, job to pit (one way)','min')}
    ${F(s,'load','Loading','min')}
@@ -420,14 +428,6 @@ function renderCards(){
    ${F(s,'pre','Pre-trip','min')}
    ${F(s,'end','End of day to shop','min')}
    ${F(s,'n','Trucks on the job','trucks','1')}
-  </fieldset>
-  <fieldset><legend>Truck and material</legend>
-   ${F(s,'qty','Quantity','cy')}
-   ${sel(s,'truck','Truck',S.trucks.map(t=>`<option value="${esc(t.id)}"${t.id===s.truck?' selected':''}>${esc(t.name)}</option>`).join(''))}
-   ${sel(s,'pct','Load to capacity',PCTS.map(p=>`<option value="${p}"${Math.abs(p-s.pct)<1e-9?' selected':''}>${Math.round(p*100)}%</option>`).join(''))}
-   ${sel(s,'mat','Material',S.mats.map(m=>`<option value="${esc(m.id)}"${m.id===s.mat?' selected':''}>${esc(m.name)}</option>`).join(''))}
-   ${sel(s,'src','Pit or source','<option value="">Other / not listed</option>'+S.sources.map(p=>`<option value="${esc(p.id)}"${p.id===s.src?' selected':''}>${esc(p.name)}</option>`).join(''))}
-   ${srcPrice(s)!=null?`<label class="f" for="${s.id}-pl"><span>${mat(s.mat)?.kind==='dump'?'Dump fee':'Material price, pre-tax'} (price list)</span><input id="${s.id}-pl" type="number" disabled value="${srcPrice(s)}"><span>$/ton</span></label>`:F(s,'matCost',mat(s.mat)?.kind==='dump'?'Dump fee':'Material cost, pre-tax','$/ton')}
   </fieldset>
   <div class="out" data-o="out"></div>
  </article>`).join('');
@@ -481,7 +481,7 @@ function update(){
   const o=k=>c.querySelector(`[data-o="${k}"]`);
   const isBest=best&&best[0]===s&&pool.length>1;
   c.classList.toggle('best',!!isBest); o('tag').hidden=!isBest;
-  o('route').innerHTML=s.route?`Route: <b>${esc(s.route.name)}</b> ${nf(s.route.miles,1)} mi, ${nf(s.route.truckMin,0)} min one way${Math.round(s.route.truckMin)!==s.travel?' (travel since edited)':''} <button type="button" class="lnk" data-show="${esc(s.route.rid)}">Map</button> <button type="button" class="lnk" data-goto="${s.id}">Change</button>`:`No route set. <button type="button" class="lnk" data-goto="${s.id}">Find route</button>`;
+  o('route').innerHTML=s.route?`Route: <b>${esc(s.route.name)}</b> ${nf(s.route.miles,1)} mi, ${nf(s.route.truckMin,0)} min one way${Math.round(s.route.truckMin)!==s.travel?' (travel since edited)':''} ${s.route.rid?`<button type="button" class="lnk" data-show="${esc(s.route.rid)}">Map</button> `:''}<button type="button" class="lnk" data-goto="${s.id}">Change</button>`:`No route set. <button type="button" class="lnk" data-goto="${s.id}">Find route</button>`;
   o('cyc').innerHTML=cycBar(s,r);
   o('cycnote').textContent=r.trip>0?`${nf(r.trip,0)} min cycle · ${nf(r.lpd,1)} loads fit in ${nf(s.hours,1)} hrs, rounded to ${r.loads}`:'Enter cycle times';
   o('perCy').textContent=usd(r.perCy);
@@ -883,7 +883,7 @@ async function comparePits(){
   const j=await res.json().catch(()=>({}));
   if(!res.ok||j.code!=='Ok') throw new Error('The routing service is busy. Try again in a minute.');
   mx={q:a.q,a,miss,rows:pts.map(([p,g],i)=>({id:p.id,g,dur:j.durations[0][i+1],dist:j.distances?.[0]?.[i+1]}))};
-  renderSrcs(); busy(false,''); renderCompare(true);
+  renderSrcs(); busy(false,''); renderCompare(true); topScenarios();
  }catch(e){ busy(false,{t:e.message||'Something went wrong. Check your connection and try again.',err:1}); }
 }
 let plans={};
@@ -945,6 +945,19 @@ function renderCompare(fit){
   L.circleMarker([a.lat,a.lon],{radius:9,color:'#fff',weight:2,fillColor:'#231F20',fillOpacity:1}).bindTooltip('Jobsite',{permanent:true,direction:'top',offset:[0,-8]}).addTo(layer);
   mx.rows.forEach(x=>{ const p=S.sources.find(q=>q.id===x.id); if(!p||!shown.has(p)) return; ll.push([x.g.lat,x.g.lon]); L.circleMarker([x.g.lat,x.g.lon],{radius:7,color:'#fff',weight:2,fillColor:used.has(p)?'#7F1418':'#939598',fillOpacity:1}).bindTooltip(p.name).addTo(layer); });
   map.fitBounds(ll,{padding:[40,40]}); }
+}
+// Scenarios become the 3 lowest-total pits for each material (timing comes from the current first scenario)
+function topScenarios(){
+ const base=S.scen[0], keep=['load','dump','wait','hours','pre','end','n','pct'], list=[];
+ S.bd.lines.map(lineRows).forEach(L=>{ L.rows.filter(x=>!x.none&&x.priced).slice(0,3).forEach(x=>{
+  const tm=x.tm, sc={id:nid('s'),name:'',auto:true,qty:L.Q,mat:L.l.mat,truck:L.l.trk,src:x.p.id,matCost:0,travel:Math.round(tm),
+   route:{name:`Jobsite → ${x.p.name}`,miles:x.miles,truckMin:tm}};
+  keep.forEach(k=>sc[k]=base[k]); list.push(sc); }); });
+ if(!list.length) return;
+ S.scen=list; S.prod.cmp=list[0].id; S.rf.sc=list[0].id;
+ renderCards(); renderProd(); snap();
+ const n=S.bd.lines.length;
+ toast(`Scenarios set to the ${list.length<3*n?'lowest-cost':'3 lowest-cost'} pits for ${n>1?'each material':mname(S.bd.lines[0].mat)} — Undo to go back`);
 }
 async function addPlan(key){
  const pl=plans[key]; if(!pl) return;
