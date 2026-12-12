@@ -149,7 +149,7 @@ a{color:var(--co2)}
 .save{font-size:17px;font-weight:600;margin-top:12px}.save b{color:var(--co2)}
 .mline+.mline{margin-top:22px;padding-top:16px;border-top:2px solid var(--rule)}
 .mline h4.mh{font-size:18px;margin:0 0 2px}
-.taxset{display:grid;grid-template-columns:auto 7em minmax(0,1fr);align-items:center;gap:6px 12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.taxset{display:grid;grid-template-columns:auto 7em minmax(0,1fr);align-items:center;gap:6px 12px;margin:4px 0 12px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .taxset label{font-weight:600}.taxset .note{margin:0}
 @media(max-width:520px){.taxset{grid-template-columns:auto 7em}.taxset .note{grid-column:1/-1}}
 .fld{display:grid;gap:6px;font-size:14px;font-weight:600}
@@ -219,7 +219,7 @@ a{color:var(--co2)}
   <div class="panel" style="margin-top:12px">
    <h3 id="bd-h">Cost by source</h3>
    <div id="bd-out"><p class="sub">Enter the jobsite and choose "Compare sources" to see material, trucking and total cost from every pit.</p></div>
-   <p class="note" style="margin-top:10px">Material totals include the sales tax set at the bottom of the page (6% by default); dump fees aren't taxed. List prices are pre-tax, from the Agg Pricing list: Premier pits effective May 1, 2026, Broken Rock Dec 1, 2025, Suncore - Badger from the 2022 list. Check current prices with the pit. Sales tax is added to material, not to dump fees.</p>
+   <p class="note" style="margin-top:10px">Material totals include the sales tax set under Pits and prices (6% by default); dump fees aren't taxed. List prices are pre-tax, from the Agg Pricing list: Premier pits effective May 1, 2026, Broken Rock Dec 1, 2025, Suncore - Badger from the 2022 list. Check current prices with the pit. Sales tax is added to material, not to dump fees.</p>
   </div>
  </div>
 </section>
@@ -296,6 +296,7 @@ a{color:var(--co2)}
   </div>
   <div class="panel" style="margin-top:16px">
    <h3>Pits and prices</h3>
+   <div class="taxset"><label for="g-tax">Material sales tax (%)</label><input id="g-tax" type="number" min="0" step="any" data-g="tax"><p class="note">Added to material prices only. Dump fees are not taxed.</p></div>
    <p class="note">Prices in $/ton, pre-tax. Blank means no price on file; 0 means free. Premier pits use their own tons-per-cy conversions from the May 2026 price sheet; other pits use the material's conversion. Locations are found from the address the first time they're needed; type "lat, lon" in Location to set one exactly.</p>
    <div class="scroll"><table class="stab"><thead id="srch"></thead><tbody id="srcs"></tbody></table></div>
    <div><button id="b-adds" class="add" type="button">Add pit</button></div>
@@ -313,7 +314,6 @@ a{color:var(--co2)}
    <li>Number of trucks only changes days to haul; cost per yard is the same per truck.</li>
   </ul>
   <p style="margin-top:12px">Estimates are for planning; confirm prices and haul times before bidding.</p>
-  <div class="taxset"><label for="g-tax">Material sales tax (%)</label><input id="g-tax" type="number" min="0" step="any" data-g="tax"><p class="note">Added to material prices only. Dump fees are not taxed.</p></div>
  </div>
  <div class="foot">
   <img src="logo.png" width="640" height="385" alt="Guho Corp General Contractors" class="flogo">
