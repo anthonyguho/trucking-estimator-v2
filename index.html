@@ -121,6 +121,7 @@ footer ul{margin:8px 0 0;padding-left:20px;max-width:80ch}
 .pmt{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}.pmt th,.pmt td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .pmt td:first-child{font-weight:700;color:var(--co2)}.pmt .st{white-space:nowrap}.pmt .ap{color:var(--warn)}
 @media(max-width:600px){.pmt thead{display:none}.pmt tr{display:grid;grid-template-columns:2em minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line)}.pmt td{border:0;padding:2px 6px;grid-column:2}.pmt td:first-child{grid-column:1;grid-row:1/5}}
+.btnlink{display:inline-flex;align-items:center;text-decoration:none;font:600 15px/1 Aptos,Calibri,Arial,sans-serif;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);color:var(--co2)}.btnlink:hover{border-color:var(--co2)}
 .rtip{font:13px/1.25 Aptos,Calibri,Arial,sans-serif;padding:3px 7px;border-radius:6px;border:1px solid #939598;box-shadow:0 1px 3px rgb(0 0 0/.25)}
 .rtip.best{border-color:#7F1418;border-width:2px}
 #map{height:clamp(320px,52vh,540px);border-radius:12px;border:1.5px solid var(--line);background:var(--zone);z-index:0}
@@ -278,7 +279,7 @@ body:not(.locked) #gate{display:none}
   <div class="panel" style="margin-top:16px">
    <h3>Saved routes</h3>
    <div class="scroll"><table class="rtab"><thead><tr><th>Name</th><th>Jobsite → pit</th><th>Miles</th><th>Car min</th><th>Truck min</th><th>Saved</th><th></th></tr></thead><tbody id="routes"></tbody></table></div>
-   <p id="r-empty" class="sub">No saved routes yet. Find a route and choose "Use in scenario" or "Save route".</p>
+   <p id="r-empty" class="sub">No saved routes yet. Compare sources saves a route to each pit, or find one here and choose "Use in scenario" or "Save route".</p>
   </div>
  </div>
 </section>
@@ -748,7 +749,7 @@ function renderRoutes(){
   <td style="font-size:14px">${esc(r.job)} → ${esc(r.pit)}</td>
   <td class="calc">${nf(r.miles,1)}</td><td class="calc">${nf(r.carMin,0)}</td><td class="calc">${nf(tm,0)} <span class="match">(+${esc(nf(num(r.allow),0))}%)</span></td>
   <td class="calc">${esc(r.saved)}</td>
-  <td><div class="acts"><button type="button" class="x" data-show="${esc(r.id)}">Map</button><button type="button" class="x" data-use="${esc(r.id)}">Use</button><button type="button" class="x" data-delr="${esc(r.id)}" aria-label="Remove route">✕</button></div></td></tr>`}).join('');
+  <td><div class="acts"><a class="x btnlink" href="${esc(gmaps(r))}" target="_blank" rel="noopener" title="Turn-by-turn directions in Google Maps">Directions</a><button type="button" class="x" data-show="${esc(r.id)}">Map</button><button type="button" class="x" data-use="${esc(r.id)}">Use</button><button type="button" class="x" data-delr="${esc(r.id)}" aria-label="Remove route">✕</button></div></td></tr>`}).join('');
 }
 
 function initMap(){
@@ -1030,8 +1031,12 @@ async function drawRoutes(a,pits){
   try{ if(!rtCache[k]){ if(i) await sleep(400); rtCache[k]=await routeBetween(a,g); }
    if(run!==rtRun) return;
    L.polyline(rtCache[k].path,{color:best?'#7F1418':'#58595b',weight:best?5:3,opacity:best?.9:.55}).bindTooltip(p.name,{sticky:true}).addTo(lines); ok++;
+   const r=keepRoute(a,g,p,rtCache[k]); // save it under Saved routes
+   S.scen.forEach(s=>{ if(s.src===p.id&&s.route&&!s.route.rid) s.route.rid=r.id; });
+   renderRoutes();
   }catch(e){ if(run!==rtRun) return; }
  }
+ renderCards(); save();
  cap.innerHTML=`Routes from the jobsite to ${ok} pit${ok===1?'':'s'}${ok<pits.length?` (${pits.length-ok} couldn't be drawn; try again in a minute)`:''}. <b style="color:var(--co2)">Red</b>: lowest total for a material. Times are truck drive times one way, including ${esc(nf(num(S.rf.allow),0))}% extra for a loaded truck.`;
 }
 // Scenarios become the 3 lowest-total pits for each material (timing comes from the current first scenario)
