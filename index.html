@@ -114,6 +114,13 @@ footer ul{margin:8px 0 0;padding-left:20px;max-width:80ch}
 .toast.on{opacity:1}
 .rt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:20px;margin-top:18px;align-items:start}
 @media(max-width:860px){.rt{grid-template-columns:minmax(0,1fr)}}
+#pmap{height:clamp(360px,60vh,620px);border-radius:12px;border:1.5px solid var(--line);background:var(--zone);z-index:0;margin-top:12px}
+.pmbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.pmbar .note{margin:0;flex:1 1 16em}
+.pin{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#7F1418;color:#fff;font:700 13px Aptos,Calibri,Arial,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px rgb(0 0 0/.4);cursor:grab}
+.pin.ap{background:#b45309}.pin.mis{background:#939598}
+.pmt{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}.pmt th,.pmt td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.pmt td:first-child{font-weight:700;color:var(--co2)}.pmt .st{white-space:nowrap}.pmt .ap{color:var(--warn)}
+@media(max-width:600px){.pmt thead{display:none}.pmt tr{display:grid;grid-template-columns:2em minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line)}.pmt td{border:0;padding:2px 6px;grid-column:2}.pmt td:first-child{grid-column:1;grid-row:1/5}}
 #map{height:clamp(320px,52vh,540px);border-radius:12px;border:1.5px solid var(--line);background:var(--zone);z-index:0}
 #map .msg{padding:24px;color:var(--soft)}
 .panel>label:not(.f){font-size:14px;font-weight:600;margin-top:4px}
@@ -318,6 +325,9 @@ body:not(.locked) #gate{display:none}
    <p class="note">Prices in $/ton, pre-tax. Blank means no price on file; 0 means free. Premier pits use their own tons-per-cy conversions from the May 2026 price sheet; other pits use the material's conversion. Locations are found from the address the first time they're needed; type "lat, lon" in Location to set one exactly.</p>
    <div class="scroll"><table class="stab"><thead id="srch"></thead><tbody id="srcs"></tbody></table></div>
    <div><button id="b-adds" class="add" type="button">Add pit</button></div>
+   <div class="pmbar"><button id="b-pmap" type="button">Show pits on map</button><p class="note" id="pm-msg" role="status">Check each pit is where it should be. Drag a pin to correct it.</p></div>
+   <div id="pmap" hidden></div>
+   <div id="pm-list"></div>
   </div>
  </div>
 </section>
@@ -589,7 +599,7 @@ function onInput(e){
  else if(el.dataset.bd){ S.bd[el.dataset.bd]=el.dataset.bd==='pct'?num(v):v; renderBuilder(); renderCompare(); save(); return; }
  else if(el.dataset.src){ const p=S.sources.find(x=>x.id===el.dataset.src); if(!p) return; const k=el.dataset.k;
   if(k==='price'){ if(v==='') delete p.prices[el.dataset.mid]; else p.prices[el.dataset.mid]=num(v); }
-  else if(k==='ll'){ const m=v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/); if(m){ p.lat=+m[1]; p.lon=+m[2]; p.geoq=p.addr; p.approx=false; } else if(!v.trim()){ delete p.lat; delete p.lon; } }
+  else if(k==='ll'){ const m=v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/); if(m){ p.lat=+m[1]; p.lon=+m[2]; p.geoq=p.addr; p.approx=false; delete p.gname; } else if(!v.trim()){ delete p.lat; delete p.lon; } }
   else { p[k]=v; if(k==='addr'){ delete p.lat; delete p.lon; } }
   update(); return; }
  else if(el.dataset.s){ const s=S.scen.find(x=>x.id===el.dataset.s); if(s){ s[k]=val; if(k==='name') s.auto=!String(v).trim(); } if(k==='name') renderProdSoon(); }
@@ -608,7 +618,7 @@ function onChange(e){
  if(el.dataset.t||el.dataset.m){ // library names/values feed card selects
   renderCards(); renderProd(); renderBuilder();
  }
- if(el.dataset.src){ renderCards(); renderBuilder(); renderSrcs(); }
+ if(el.dataset.src){ renderCards(); renderBuilder(); renderSrcs(); drawPits(); }
  if(el.dataset.s&&el.dataset.k==='name'&&!el.value.trim()){ renderCards(); renderProd(); update(); }
  if(el.dataset.s&&el.dataset.k==='truck'){ const id=el.id; renderCards(); renderProd(); update(); $(id)?.focus(); }
  if(el.dataset.s&&(el.dataset.k==='src'||el.dataset.k==='mat')){
@@ -832,6 +842,42 @@ function autocomplete(inp){
  ul.addEventListener('mousedown',e=>{ e.preventDefault(); const li=e.target.closest('[data-i]'); if(li) choose(+li.dataset.i); });
  inp.addEventListener('blur',()=>setTimeout(close,100));
 }
+// Map of every pit, to check locations. Pins can be dragged to correct them.
+let pmap=null, players=null;
+async function showPits(){
+ const box=$('pmap'), msg=$('pm-msg'), btn=$('b-pmap');
+ if(!window.L){ msg.textContent="The map couldn't load. Check your connection and reload the page."; return; }
+ box.hidden=false;
+ if(!pmap){ pmap=L.map('pmap',{scrollWheelZoom:false}).setView([43.6,-116.3],9);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(pmap);
+  players=L.layerGroup().addTo(pmap); }
+ pmap.invalidateSize(); btn.disabled=true;
+ const out=[];
+ for(let i=0;i<S.sources.length;i++){ const p=S.sources[i];
+  msg.textContent=`Finding pits: ${i+1} of ${S.sources.length}…`;
+  try{ await locate(p); out.push(p); }catch(e){ out.push(p); }
+ }
+ btn.disabled=false; btn.textContent='Refresh pit map';
+ drawPits();
+ const miss=S.sources.filter(p=>p.lat==null||p.geoq!==p.addr).length, ap=S.sources.filter(p=>p.approx).length;
+ msg.textContent=`${S.sources.length-miss} of ${S.sources.length} pits shown.${ap?` ${ap} approximate (orange): only the area was found.`:''}${miss?` ${miss} couldn't be found from the address.`:''} Drag a pin to correct it.`;
+}
+function pinState(p){ return p.lat==null||p.geoq!==p.addr?'mis':p.approx?'ap':p.gname?'found':'pin'; }
+function drawPits(){
+ if(!pmap) return; players.clearLayers(); const ll=[];
+ S.sources.forEach((p,i)=>{ const st=pinState(p); if(st==='mis') return;
+  ll.push([+p.lat,+p.lon]);
+  const mk=L.marker([+p.lat,+p.lon],{draggable:true,title:p.name,icon:L.divIcon({className:'',html:`<span class="pin${st==='ap'?' ap':''}">${i+1}</span>`,iconSize:[28,28],iconAnchor:[14,14]})}).addTo(players);
+  mk.bindTooltip(`${i+1}. ${esc(p.name)}`,{direction:'right',offset:[14,0]});
+  mk.on('dragend',()=>{ const g=mk.getLatLng(); Object.assign(p,{lat:+g.lat.toFixed(6),lon:+g.lng.toFixed(6),geoq:p.addr,approx:false}); delete p.gname;
+   renderSrcs(); drawPits(); snap(); toast(`${p.name} moved. Run Compare sources again to update drive times.`); });
+ });
+ const gm=p=>`https://www.google.com/maps/search/?api=1&query=${(+p.lat).toFixed(6)},${(+p.lon).toFixed(6)}`;
+ const lab={found:'Found from address',pin:'Pinned',ap:'Approximate: area only',mis:'Not found'};
+ $('pm-list').innerHTML=`<table class="pmt"><thead><tr><th>#</th><th>Pit</th><th>Address</th><th>Location</th><th>Status</th></tr></thead><tbody>${S.sources.map((p,i)=>{ const st=pinState(p);
+  return `<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${esc(p.addr||'—')}</td><td>${st==='mis'?'—':`${(+p.lat).toFixed(5)}, ${(+p.lon).toFixed(5)} <a href="${gm(p)}" target="_blank" rel="noopener">Google Maps</a>`}</td><td class="st${st==='ap'||st==='mis'?' ap':''}">${lab[st]}</td></tr>`; }).join('')}</tbody></table>`;
+ if(ll.length) pmap.fitBounds(ll,{padding:[40,40],maxZoom:14});
+}
 async function jobLoc(){
  const q=(S.job||'').trim(); if(!q) throw new Error('Enter the jobsite first.');
  if(S.jobLL?.q===q) return S.jobLL;
@@ -1024,6 +1070,7 @@ function start(data){
  initMap();
  $('r-go').onclick=findRoute;
  $('bd-cmp').onclick=comparePits;
+ $('b-pmap').onclick=showPits;
  $('bd-add').onclick=()=>{ const last=S.bd.lines[S.bd.lines.length-1]; const used=new Set(S.bd.lines.map(l=>l.mat)); const next=S.mats.find(m=>m.kind!=='dump'&&!used.has(m.id)&&S.sources.some(p=>priceOf(p,m.id)!=null))||S.mats.find(m=>!used.has(m.id))||S.mats[0]; const l={id:nid('l'),mat:next.id,qty:last?.qty??500,trk:last?.trk||S.trucks[0].id}; S.bd.lines.push(l); renderBuilder(); renderCompare(); snap(); $('ln-'+l.id+'-mat').focus(); };
  $('b-adds').onclick=()=>{S.sources.push({id:nid('p'),name:'New pit',addr:'',prices:{}}); renderSrcs(); renderBuilder(); renderCards(); snap();};
  ['g-job','r-job','r-pit'].forEach(id=>autocomplete($(id)));
