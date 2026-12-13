@@ -277,11 +277,10 @@ body:not(.locked) #gate{display:none}
    </div>
    <div><div id="map"></div><p class="sub" id="map-cap" style="font-size:14px;margin-top:8px" hidden></p><p class="sub" style="font-size:13px;margin-top:6px">Map data © OpenStreetMap contributors. Routing by OSRM. Drive times are for a car with no traffic; the extra-time percentage covers a loaded truck.</p></div>
   </div>
-  <div class="panel" style="margin-top:16px">
-   <h3>Saved routes</h3>
+  <details class="panel fold" style="margin-top:16px"><summary><h3>Saved routes</h3><span class="sum" id="sum-rt"></span><span class="more" aria-hidden="true"></span></summary><div class="fbody">
    <div class="scroll"><table class="rtab"><thead><tr><th>Name</th><th>Jobsite → pit</th><th>Miles</th><th>Car min</th><th>Truck min</th><th>Saved</th><th></th></tr></thead><tbody id="routes"></tbody></table></div>
    <p id="r-empty" class="sub">No saved routes yet. Compare sources saves a route to each pit, or find one here and choose "Use in scenario" or "Save route".</p>
-  </div>
+  </div></details>
  </div>
 </section>
 
@@ -302,10 +301,11 @@ body:not(.locked) #gate{display:none}
  <div class="wrap">
   <h2 id="h-pc">Production check</h2>
   <p class="sub">What a hired truck actually cost per cubic yard on a day of hauling, against an estimate.</p>
+  <details class="fold plain" style="margin-top:8px"><summary><h3>Hauling day vs. estimate</h3><span class="sum" id="sum-prod"></span><span class="more" aria-hidden="true"></span></summary><div class="fbody">
   <div class="two">
    <div class="panel" id="prod-in"></div>
    <div class="panel res" id="prod-out"></div>
-  </div>
+  </div></div></details>
  </div>
 </section>
 
@@ -560,6 +560,7 @@ function updateProd(){
    <div class="${d>0?'bad':''}"><span>Over this day's yards</span><span>${ok(d)?usd(Math.abs(d*cy)):'—'}</span></div>
    <div class="${d>0?'bad':''}"><span>Over the whole job (${nf(sc?.qty??S.qty,0)} cy)</span><span>${ok(d)?usd(Math.abs(d*num(sc?.qty??S.qty)),0):'—'}</span></div>
   </div>`;
+ $('sum-prod').textContent=ok(act)?`Actual ${usd(act)}/cy vs. estimate ${usd(est)}/cy${ok(d)?`: ${usd(Math.abs(d))}/cy ${lab}`:''} (${nf(p.loads,0)} loads, ${nf(p.hours,1)} hrs at ${usd(p.rate)}/hr)`:'Enter a day of hauling to compare it with an estimate';
 }
 
 function renderAll(){
@@ -730,6 +731,7 @@ function applyRoute(r){
 
 function renderRoutes(){
  $('r-empty').hidden=S.routes.length>0;
+ const n=S.routes.length; $('sum-rt').textContent=n?`${n} saved route${n===1?'':'s'}: ${S.routes.slice(0,3).map(r=>`${r.pit} ${nf(r.carMin*(1+num(r.allow)/100),0)} min`).join(' · ')}${n>3?` · and ${n-3} more`:''}`:'No saved routes yet';
  $('routes').innerHTML=S.routes.map(r=>{const tm=r.carMin*(1+num(r.allow)/100);return `<tr>
   <td><input aria-label="Route name" data-r="${esc(r.id)}" data-k="name" value="${esc(r.name)}"></td>
   <td style="font-size:14px">${esc(r.job)} → ${esc(r.pit)}</td>
