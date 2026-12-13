@@ -89,6 +89,15 @@ legend{font-size:13px;font-weight:600;color:var(--soft);padding:0;margin-bottom:
 .bad{color:var(--warn)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px;margin-top:18px}
 .sub{color:var(--soft);font-size:15px;max-width:68ch}
+.fold>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:center;margin:-16px;padding:16px;border-radius:12px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary h3{grid-column:1}.fold>summary .sum{grid-column:1;color:var(--soft);font-size:14px;line-height:1.4}
+.fold>summary .more{grid-column:2;grid-row:1/3;font:600 14px Aptos,Calibri,Arial,sans-serif;color:var(--co2);white-space:nowrap}
+.fold>summary .more::after{content:"Show details ▾"}.fold[open]>summary .more::after{content:"Hide ▴"}
+.fold>summary:hover h3{color:var(--co2)}.fold>summary:focus-visible{outline:2px solid var(--co2);outline-offset:2px}
+.fold[open]>summary{margin-bottom:4px}.fold .fbody{display:grid;gap:8px;padding-top:12px}
+.fold.plain>summary{margin:0;padding:12px 0}.fold.plain .fbody{display:block;padding-top:0}
+@media(max-width:520px){.fold>summary{grid-template-columns:minmax(0,1fr)}.fold>summary .more{grid-column:1;grid-row:auto}}
 .panel{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:8px;align-content:start}
 .res{display:grid;gap:10px}
 .res .num{font-size:clamp(28px,3.4vw,40px);font-weight:700;line-height:1.05}
@@ -304,18 +313,15 @@ body:not(.locked) #gate{display:none}
  <div class="wrap">
   <h2 id="h-lib">Trucks and materials</h2>
   <p class="sub">Payload is net weight (GVW less tare) in tons. Hourly rate is labor plus equipment.</p>
-  <div class="panel" style="margin-top:18px">
-   <h3>Trucks</h3>
+  <details class="panel fold" style="margin-top:18px"><summary><h3>Trucks</h3><span class="sum" id="sum-trk"></span><span class="more" aria-hidden="true"></span></summary><div class="fbody">
    <div class="scroll"><table class="trk"><thead><tr><th>Truck</th><th>GVW lbs</th><th>Tare lbs</th><th>Payload tons</th><th>Labor $/hr</th><th>Equip. $/hr</th><th>Total $/hr</th><th></th></tr></thead><tbody id="trucks"></tbody></table></div>
    <div><button id="b-addt" class="add" type="button">Add truck</button></div>
-  </div>
-  <div class="panel" style="margin-top:16px;max-width:680px">
-   <h3>Materials and dump fees</h3>
+  </div></details>
+  <details class="panel fold" style="margin-top:16px"><summary><h3>Materials and dump fees</h3><span class="sum" id="sum-mat"></span><span class="more" aria-hidden="true"></span></summary><div class="fbody">
    <div class="scroll"><table><thead><tr><th>Name</th><th>Tons per cy</th><th>Type</th><th></th></tr></thead><tbody id="mats"></tbody></table></div>
    <div><button id="b-addm" class="add" type="button">Add material</button></div>
-  </div>
-  <div class="panel" style="margin-top:16px">
-   <h3>Pits and prices</h3>
+  </div></details>
+  <details class="panel fold" style="margin-top:16px"><summary><h3>Pits and prices</h3><span class="sum" id="sum-pit"></span><span class="more" aria-hidden="true"></span></summary><div class="fbody">
    <div class="taxset"><label for="g-tax">Material sales tax (%)</label><input id="g-tax" type="number" min="0" step="any" data-g="tax"><p class="note">Added to material prices only. Dump fees are not taxed.</p></div>
    <p class="note">Prices in $/ton, pre-tax. Blank means no price on file; 0 means free. Premier pits use their own tons-per-cy conversions from the May 2026 price sheet; other pits use the material's conversion. Locations are found from the address the first time they're needed; type "lat, lon" in Location to set one exactly.</p>
    <div class="scroll"><table class="stab"><thead id="srch"></thead><tbody id="srcs"></tbody></table></div>
@@ -323,20 +329,21 @@ body:not(.locked) #gate{display:none}
    <div class="pmbar"><button id="b-pmap" type="button">Show pits on map</button><p class="note" id="pm-msg" role="status">Check each pit is where it should be. Drag a pin to correct it.</p></div>
    <div id="pmap" hidden></div>
    <div id="pm-list"></div>
-  </div>
+  </div></details>
  </div>
 </section>
 
 <footer class="band">
  <div class="wrap">
-  <p>Starting values come from the Truck Estimating Worksheet. Edits are saved in this browser. Differences from the sheet:</p>
+  <details class="fold plain"><summary><h3>About these estimates</h3><span class="sum">Starting values come from the Truck Estimating Worksheet. Edits are saved in this browser. Estimates are for planning; confirm prices and haul times before bidding.</span><span class="more" aria-hidden="true"></span></summary><div class="fbody">
+  <p>Differences from the sheet:</p>
   <ul>
    <li>Each option uses its own truck's rate. In the sheet every option's hourly rate looked up the baseline truck.</li>
    <li>Labor and equipment $/cy use the selected truck's rates; the sheet's equipment lookup range skipped the first truck.</li>
    <li>Route finder drive times come from free OpenStreetMap routing for a car with no traffic, plus the extra-time percentage you set. Travel is rounded to whole minutes and used both ways, as in the sheet.</li>
    <li>Number of trucks only changes days to haul; cost per yard is the same per truck.</li>
   </ul>
-  <p style="margin-top:12px">Estimates are for planning; confirm prices and haul times before bidding.</p>
+  </div></details>
  </div>
  <div class="foot">
   <img src="logo.png" width="640" height="385" alt="Guho Corp General Contractors" class="flogo">
@@ -526,6 +533,7 @@ function update(){
    ['Days to haul'+(s.n>1?` (${s.n} trucks)`:''),nf(r.days,1)+' days']];
   o('out').innerHTML=rows.map(([a,b])=>`<div><span>${a}</span><span>${esc(b)}</span></div>`).join('')+(r.loads<1&&r.trip>0?`<div class="bad"><span>Cycle is longer than the shift: no full loads.</span></div>`:'');
  });
+ sums();
  S.trucks.forEach(t=>{
   const a=document.querySelector(`[data-tn="${t.id}"]`), b=document.querySelector(`[data-tr="${t.id}"]`);
   if(a) a.textContent=nf((t.gvw-t.tare)/2000,2);
@@ -823,6 +831,16 @@ function autocomplete(inp){
   else if(e.key==='Tab') close(); });
  ul.addEventListener('mousedown',e=>{ e.preventDefault(); const li=e.target.closest('[data-i]'); if(li) choose(+li.dataset.i); });
  inp.addEventListener('blur',()=>setTimeout(close,100));
+}
+// One-line summaries shown on the folded library panels
+function sums(){
+ const T=$('sum-trk'); if(!T) return;
+ T.textContent=S.trucks.map(t=>`${t.name}: ${usd(num(t.labor)+num(t.equip))}/hr, ${nf((t.gvw-t.tare)/2000,1)} ton payload`).join(' · ')||'No trucks';
+ const dumps=S.mats.filter(m=>m.kind==='dump').length, mats=S.mats.length-dumps;
+ $('sum-mat').textContent=`${mats} materials and ${dumps} dump fees, with tons-per-cy conversions`;
+ const priced=S.sources.filter(p=>Object.keys(p.prices||{}).length).length;
+ const latest=S.sources.map(p=>p.asof||'').sort().pop();
+ $('sum-pit').textContent=`${S.sources.length} pits, ${priced} with prices${latest?`, latest ${asof({asof:latest})}`:''} · ${pctx(S.tax)}% sales tax on materials, none on dump fees · pit map`;
 }
 // Map of every pit, to check locations. Pins can be dragged to correct them.
 let pmap=null, players=null;
