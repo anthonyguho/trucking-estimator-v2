@@ -222,7 +222,6 @@ body:not(.locked) #gate{display:none}
   </div></div>
   </div>
   <div class="job">
-   <label class="tog" for="g-mk"><input id="g-mk" type="checkbox" data-g="markupOn">Include truck markup</label>
    <div class="acts">
     <button id="b-undo" type="button" title="Undo (Ctrl+Z)">Undo</button>
     <button id="b-copy" type="button">Copy summary</button>
@@ -311,10 +310,10 @@ body:not(.locked) #gate{display:none}
 <section class="band zone" aria-labelledby="h-lib">
  <div class="wrap">
   <h2 id="h-lib">Trucks and materials</h2>
-  <p class="sub">Payload is net weight (GVW less tare) in tons. Hourly rate is labor plus equipment; markup only applies when "Include truck markup" is on.</p>
+  <p class="sub">Payload is net weight (GVW less tare) in tons. Hourly rate is labor plus equipment.</p>
   <div class="panel" style="margin-top:18px">
    <h3>Trucks</h3>
-   <div class="scroll"><table class="trk"><thead><tr><th>Truck</th><th>GVW lbs</th><th>Tare lbs</th><th>Payload tons</th><th>Labor $/hr</th><th>Equip. $/hr</th><th>Total $/hr</th><th>Markup %</th><th></th></tr></thead><tbody id="trucks"></tbody></table></div>
+   <div class="scroll"><table class="trk"><thead><tr><th>Truck</th><th>GVW lbs</th><th>Tare lbs</th><th>Payload tons</th><th>Labor $/hr</th><th>Equip. $/hr</th><th>Total $/hr</th><th></th></tr></thead><tbody id="trucks"></tbody></table></div>
    <div><button id="b-addt" class="add" type="button">Add truck</button></div>
   </div>
   <div class="panel" style="margin-top:16px;max-width:680px">
@@ -361,7 +360,7 @@ body:not(.locked) #gate{display:none}
 const KEY='trucking-estimator-v1';
 const PCTS=[1.1,1.05,1,.95,.9,.85,.8,.75,.7];
 const DEF=()=>({
- qty:500,tax:6,markupOn:false,n:3,
+ qty:500,tax:6,n:3,
  trucks:[
   {id:'t1',name:'4 Axle Dump Truck (White)',gvw:56000,tare:27720,labor:45.14,equip:55,markup:25},
   {id:'t2',name:'Side Dump 7 Axle',gvw:95000,tare:41250,labor:45.1375,equip:85,markup:25}],
@@ -389,7 +388,7 @@ const nid=p=>p+(++S.n)+Math.random().toString(36).slice(2,6);
 function calc(s){
  const t=truck(s.truck)||{gvw:0,tare:0,labor:0,equip:0,markup:0}, m=mat(s.mat)||{tpc:1};
  const tpc=num(S.sources?.find(x=>x.id===s.src)?.tpc?.[s.mat])||num(m.tpc);
- const mk=S.markupOn?1+num(t.markup)/100:1;
+ const mk=1; // no markup
  const trip=2*s.travel+s.load+s.dump+s.wait;
  const lpd=trip>0?s.hours/(trip/60):NaN;
  const loads=Math.round(lpd);
@@ -476,7 +475,6 @@ function renderLib(){
   <td class="calc" data-tn="${t.id}"></td>
   ${['labor','equip'].map(k=>`<td><input aria-label="${k} rate" type="number" min="0" step="any" data-t="${t.id}" data-k="${k}" value="${esc(t[k])}"></td>`).join('')}
   <td class="calc" data-tr="${t.id}"></td>
-  <td><input aria-label="markup percent" type="number" min="0" step="any" data-t="${t.id}" data-k="markup" value="${esc(t.markup)}"></td>
   <td>${del?`<button class="x" type="button" data-delt="${t.id}" aria-label="Remove truck">✕</button>`:''}</td></tr>`).join('');
  renderSrcs();
  $('mats').innerHTML=S.mats.map(m=>`<tr>
@@ -551,7 +549,7 @@ function update(){
  S.trucks.forEach(t=>{
   const a=document.querySelector(`[data-tn="${t.id}"]`), b=document.querySelector(`[data-tr="${t.id}"]`);
   if(a) a.textContent=nf((t.gvw-t.tare)/2000,2);
-  if(b) b.textContent=usd(t.labor+t.equip)+(S.markupOn?` → ${usd((t.labor+t.equip)*(1+t.markup/100))}`:'');
+  if(b) b.textContent=usd(t.labor+t.equip);
  });
  updateProd();
  renderCompare();
@@ -582,7 +580,7 @@ function renderAll(){
  renderBuilder();
  $('r-job').value=S.rf.job; $('r-pit').value=S.rf.pit; $('r-allow').value=S.rf.allow;
  renderRoutes();
- $('g-tax').value=S.tax; $('g-mk').checked=!!S.markupOn;
+ $('g-tax').value=S.tax;
  renderLib(); renderProd(); renderCards();
 }
 
@@ -656,7 +654,7 @@ function addOption(){
 }
 
 function copySummary(){
- const lines=[`Guho Corp trucking estimate${S.job?' — '+S.job:''}${S.markupOn?' (with truck markup)':''}`,''];
+ const lines=[`Guho Corp trucking estimate${S.job?' — '+S.job:''}`,''];
  S.scen.forEach(s=>{const r=calc(s);
   lines.push(`${s.name}: ${nf(r.qty,0)} cy, ${truck(s.truck)?.name}, ${mat(s.mat)?.name}, ${Math.round(s.pct*100)}% load`,
    ...(s.src?[`  Source: ${S.sources.find(p=>p.id===s.src)?.name||''}${srcPrice(s)!=null?` at ${usd(srcPrice(s))}/ton pre-tax`:''}`]:[]),
