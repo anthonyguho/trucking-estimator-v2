@@ -121,6 +121,8 @@ footer ul{margin:8px 0 0;padding-left:20px;max-width:80ch}
 .pmt{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}.pmt th,.pmt td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .pmt td:first-child{font-weight:700;color:var(--co2)}.pmt .st{white-space:nowrap}.pmt .ap{color:var(--warn)}
 @media(max-width:600px){.pmt thead{display:none}.pmt tr{display:grid;grid-template-columns:2em minmax(0,1fr);padding:8px 0;border-bottom:1px solid var(--line)}.pmt td{border:0;padding:2px 6px;grid-column:2}.pmt td:first-child{grid-column:1;grid-row:1/5}}
+.rtip{font:13px/1.25 Aptos,Calibri,Arial,sans-serif;padding:3px 7px;border-radius:6px;border:1px solid #939598;box-shadow:0 1px 3px rgb(0 0 0/.25)}
+.rtip.best{border-color:#7F1418;border-width:2px}
 #map{height:clamp(320px,52vh,540px);border-radius:12px;border:1.5px solid var(--line);background:var(--zone);z-index:0}
 #map .msg{padding:24px;color:var(--soft)}
 .panel>label:not(.f){font-size:14px;font-weight:600;margin-top:4px}
@@ -271,7 +273,7 @@ body:not(.locked) #gate{display:none}
     <button type="button" id="r-go" class="pri">Find route</button>
     <div id="r-res" aria-live="polite"></div>
    </div>
-   <div><div id="map"></div><p class="sub" style="font-size:13px;margin-top:6px">Map data © OpenStreetMap contributors. Routing by OSRM. Drive times are for a car with no traffic; the extra-time percentage covers a loaded truck.</p></div>
+   <div><div id="map"></div><p class="sub" id="map-cap" style="font-size:14px;margin-top:8px" hidden></p><p class="sub" style="font-size:13px;margin-top:6px">Map data © OpenStreetMap contributors. Routing by OSRM. Drive times are for a car with no traffic; the extra-time percentage covers a loaded truck.</p></div>
   </div>
   <div class="panel" style="margin-top:16px">
    <h3>Saved routes</h3>
@@ -640,6 +642,7 @@ function onClick(e){
  else if(d.delr){ S.routes=S.routes.filter(r=>r.id!==d.delr); renderRoutes(); snap(); toast('Route removed — Undo to restore'); }
  else if(d.bsrc){ buildOption(d.bsrc,d.ln); }
  else if(d.plan){ addPlan(d.plan); }
+ else if(d.maproutes){ $('route-finder').scrollIntoView({block:'start'}); }
  else if(d.dln){ S.bd.lines=S.bd.lines.filter(l=>l.id!==d.dln); renderBuilder(); renderCompare(); snap(); }
  else if(d.delp){ S.sources=S.sources.filter(x=>x.id!==d.delp); S.scen.forEach(x=>{if(x.src===d.delp) x.src=''}); if(S.bd.src===d.delp) S.bd.src=S.sources[0]?.id||''; renderAll(); snap(); toast('Pit removed — Undo to restore'); }
  else if(d.delm){ S.mats=S.mats.filter(m=>m.id!==d.delm); S.scen.forEach(s=>{if(s.mat===d.delm) s.mat=S.mats[0].id}); if(S.prod.mat===d.delm) S.prod.mat=S.mats[0].id; renderAll(); snap(); toast('Material removed — Undo to restore'); }
@@ -767,7 +770,7 @@ function setPick(w){
  if(map) map.getContainer().style.cursor=pick?'crosshair':'';
 }
 function marks(a,b){
- if(!map) return; layer.clearLayers();
+ if(!map) return; layer.clearLayers(); rtRun++; $('map-cap').hidden=true;
  [[a,'Jobsite','#231F20'],[b,'Pit','#7F1418']].forEach(([p,t,c])=>L.circleMarker([p.lat,p.lon],{radius:9,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).bindTooltip(t,{permanent:true,direction:'top',offset:[0,-8]}).addTo(layer));
 }
 function showRoute(r){
@@ -1004,11 +1007,32 @@ function renderCompare(fit){
    <div class="sbar" role="img" aria-label="Material ${ok(x.matT)?usd(x.matT,0):'not priced'}, trucking ${usd(x.truckT,0)}">${ok(x.matT)?`<span class="m" style="width:${w(x.matT)}%">${lbl(x.matT,w(x.matT))}</span>`:''}<span class="t" style="width:${w(x.truckT)}%">${lbl(x.truckT,w(x.truckT))}</span></div>
    <button type="button" class="x" data-bsrc="${esc(x.p.id)}" data-ln="${esc(l.id)}" aria-label="Add ${esc(x.p.name)} for ${esc(mname(l.mat))} as an option">Add option</button>
    <div class="sfig"><span>Material <b>${ok(x.matT)?usd(x.matT,0):'—'}</b></span><span>+ Trucking <b>${usd(x.truckT,0)}</b></span><span class="tot">= Total <b>${ok(x.matT)?usd(x.total,0):'—'}</b></span>${ok(x.matT)?`<span>${usd(x.total/Q)}/cy</span>`:''}<span>${nf(x.days,1)} days</span></div>
-  </div>`).join('')}</section>`}).join('')+`<p class="note" style="margin-top:8px">Each material is hauled in its own loads at ${Math.round(S.scen[0].pct*100)}% of truck capacity. Drive times include ${esc(nf(num(S.rf.allow),0))}% extra for a loaded truck. Pits without a price for a material aren't listed for it.${mx.miss.length?` Couldn't locate: ${esc(mx.miss.join(', '))}.`:''}</p>`;
+  </div>`).join('')}</section>`}).join('')+`<p class="note" style="margin-top:8px">Each material is hauled in its own loads at ${Math.round(S.scen[0].pct*100)}% of truck capacity. Drive times include ${esc(nf(num(S.rf.allow),0))}% extra for a loaded truck. Pits without a price for a material aren't listed for it. <button type="button" class="lnk" data-maproutes="1">See routes and drive times on the map</button>${mx.miss.length?` Couldn't locate: ${esc(mx.miss.join(', '))}.`:''}</p>`;
  if(fit&&map){ const a=mx.a; layer.clearLayers(); const ll=[[a.lat,a.lon]], used=new Set(mix.items.map(x=>x.r.p)), shown=new Set(LS.flatMap(L=>L.rows.map(x=>x.p)));
   L.circleMarker([a.lat,a.lon],{radius:9,color:'#fff',weight:2,fillColor:'#231F20',fillOpacity:1}).bindTooltip('Jobsite',{permanent:true,direction:'top',offset:[0,-8]}).addTo(layer);
-  mx.rows.forEach(x=>{ const p=S.sources.find(q=>q.id===x.id); if(!p||!shown.has(p)) return; ll.push([x.g.lat,x.g.lon]); L.circleMarker([x.g.lat,x.g.lon],{radius:7,color:'#fff',weight:2,fillColor:used.has(p)?'#7F1418':'#939598',fillOpacity:1}).bindTooltip(p.name).addTo(layer); });
-  map.fitBounds(ll,{padding:[40,40]}); }
+  const pits=[];
+  mx.rows.forEach(x=>{ const p=S.sources.find(q=>q.id===x.id); if(!p||!shown.has(p)||x.dur==null) return; ll.push([x.g.lat,x.g.lon]);
+   const tm=x.dur/60*(1+num(S.rf.allow)/100), best=used.has(p);
+   L.circleMarker([x.g.lat,x.g.lon],{radius:7,color:'#fff',weight:2,fillColor:best?'#7F1418':'#58595b',fillOpacity:1})
+    .bindTooltip(`<b>${esc(p.name)}</b><br>${nf(tm,0)} min · ${nf(x.dist/1609.344,1)} mi`,{permanent:true,direction:'right',offset:[8,0],className:'rtip'+(best?' best':'')}).addTo(layer);
+   pits.push({p,g:x.g,best,tm}); });
+  map.fitBounds(ll,{padding:[40,40]}); drawRoutes(a,pits); }
+}
+// Draw the driving route from the jobsite to each compared pit
+const rtCache={}; let rtRun=0;
+async function drawRoutes(a,pits){
+ const run=++rtRun, cap=$('map-cap'); cap.hidden=false;
+ const lines=L.layerGroup().addTo(layer); let ok=0;
+ pits.sort((x,y)=>x.best-y.best); // cheapest pits drawn last, on top
+ for(let i=0;i<pits.length;i++){ const {p,g,best}=pits[i];
+  cap.textContent=`Drawing routes: ${i+1} of ${pits.length}…`;
+  const k=`${a.lat},${a.lon}|${g.lat},${g.lon}`;
+  try{ if(!rtCache[k]){ if(i) await sleep(400); rtCache[k]=await routeBetween(a,g); }
+   if(run!==rtRun) return;
+   L.polyline(rtCache[k].path,{color:best?'#7F1418':'#58595b',weight:best?5:3,opacity:best?.9:.55}).bindTooltip(p.name,{sticky:true}).addTo(lines); ok++;
+  }catch(e){ if(run!==rtRun) return; }
+ }
+ cap.innerHTML=`Routes from the jobsite to ${ok} pit${ok===1?'':'s'}${ok<pits.length?` (${pits.length-ok} couldn't be drawn; try again in a minute)`:''}. <b style="color:var(--co2)">Red</b>: lowest total for a material. Times are truck drive times one way, including ${esc(nf(num(S.rf.allow),0))}% extra for a loaded truck.`;
 }
 // Scenarios become the 3 lowest-total pits for each material (timing comes from the current first scenario)
 function topScenarios(){
