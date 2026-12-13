@@ -183,8 +183,26 @@ a{color:var(--co2)}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}.fig{grid-column:1}.f{grid-template-columns:minmax(0,1fr) 6.4em 3.2em}}
 </style>
+<style>
+body.locked>*:not(#gate){display:none!important}
+#gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--zone)}
+body:not(.locked) #gate{display:none}
+#gate form{width:min(100%,380px);display:grid;gap:14px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--co);border-radius:12px;padding:28px}
+#gate img{width:180px;height:auto;justify-self:center;background:#fff;border-radius:8px;padding:6px}
+#gate h1{font:700 24px/1.15 "Aptos Display",Aptos,Calibri,Arial,sans-serif;margin:0;text-align:center}
+#gate label{display:grid;gap:6px;font-size:14px;font-weight:600}
+#gate button{min-height:44px;border:0;border-radius:8px;background:var(--co);color:#fff;font:600 16px Aptos,Calibri,Arial,sans-serif;cursor:pointer}
+#gate .err{color:var(--warn);font-size:14px;margin:0;min-height:1.4em}
+</style>
 </head>
-<body>
+<body class="locked">
+<div id="gate"><form autocomplete="off">
+ <img src="logo.png" width="640" height="385" alt="Guho Corp General Contractors">
+ <h1>Trucking cost estimator</h1>
+ <label for="gate-pw">Password<input id="gate-pw" type="password" required autofocus></label>
+ <button type="submit">Open</button>
+ <p class="err" id="gate-err" role="alert"></p>
+</form></div>
 <header class="strip band">
  <div class="wrap">
   <div>
@@ -1012,7 +1030,15 @@ function start(data){
  renderAll(); $('b-undo').disabled=true;
  const withRoute=S.scen.find(s=>s.route&&S.routes.some(r=>r.id===s.route.rid)); if(withRoute) showRoute(S.routes.find(r=>r.id===withRoute.route.rid));
 }
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+// Password gate: asked on every visit, nothing remembered. Only the SHA-256 hash is stored here.
+const GATE='568a8f1045a132ca9f25e404760243e6d87d17a29b2b053705546f5faad9a728';
+const run=()=>window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+document.querySelector('#gate form').addEventListener('submit',async e=>{ e.preventDefault();
+ const pw=$('gate-pw'), err=$('gate-err');
+ try{ const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pw.value)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  if(h!==GATE){ err.textContent='Wrong password. Try again.'; pw.select(); return; }
+ }catch(x){ err.textContent='This browser can\'t check the password. Open the site with https://.'; return; }
+ pw.value=''; document.body.classList.remove('locked'); run(); });
 }
 </script>
 </body>
